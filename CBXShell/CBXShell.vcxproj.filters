@@ -41,6 +41,9 @@
     <ClCompile Include="fb.cpp">
       <Filter>CBX</Filter>
     </ClCompile>
+    <ClCompile Include="pdfium_renderer.cpp">
+      <Filter>CBX</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="StdAfx.h">
@@ -56,6 +59,9 @@
       <Filter>COM</Filter>
     </ClInclude>
     <ClInclude Include="cbxArchive.h">
+      <Filter>CBX</Filter>
+    </ClInclude>
+    <ClInclude Include="pdfium_renderer.h">
       <Filter>CBX</Filter>
     </ClInclude>
     <ClInclude Include="unrar.h">
