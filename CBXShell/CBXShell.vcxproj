@@ -222,7 +222,7 @@
       <OutputFile>.\Release/CBXShell.bsc</OutputFile>
     </Bscmake>
     <PostBuildEvent>
-      <Command>echo Copying UnRAR.dll to output directory  &amp;&amp; copy $(ProjectDir)UnRAR.dll $(OutDir)</Command>
+      <Command>echo Copying UnRAR.dll and PDFium to output directory  &amp;&amp; copy /Y $(ProjectDir)UnRAR.dll $(OutDir) &amp;&amp; if exist $(ProjectDir)pdfium\x86\pdfium.dll copy /Y $(ProjectDir)pdfium\x86\pdfium.dll $(OutDir)pdfium.dll</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -269,7 +269,7 @@
       <OutputFile>.\Release/CBXShell.bsc</OutputFile>
     </Bscmake>
     <PostBuildEvent>
-      <Command>echo Copying UnRAR64.dll to output directory  &amp;&amp; copy "$(ProjectDir)UnRAR64.dll" "$(OutDir)"</Command>
+      <Command>echo Copying UnRAR64.dll and PDFium to output directory  &amp;&amp; copy /Y "$(ProjectDir)UnRAR64.dll" "$(OutDir)UnRAR64.dll" &amp;&amp; if exist "$(ProjectDir)pdfium\x64\pdfium.dll" copy /Y "$(ProjectDir)pdfium\x64\pdfium.dll" "$(OutDir)pdfium.dll"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
