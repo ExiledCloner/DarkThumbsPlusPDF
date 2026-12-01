@@ -20,19 +20,20 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-          $installerDir = Join-Path $pf86 'Microsoft Visual Studio\Installer'
-          $vswhere = Join-Path $installerDir 'vswhere.exe'
-          $installer = Join-Path $installerDir 'vs_installer.exe'
+          $vswhere = Join-Path $pf86 'Microsoft Visual Studio\Installer\vswhere.exe'
           if (!(Test-Path $vswhere)) { throw "vswhere.exe was not found: $vswhere" }
-          if (!(Test-Path $installer)) { throw "vs_installer.exe was not found: $installer" }
 
-          $vs = (& $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1)
-          if ([string]::IsNullOrWhiteSpace($vs)) { throw 'No Visual Studio MSBuild installation was found by vswhere.' }
+          $vs = (& $vswhere -latest -products '*' -property installationPath | Select-Object -First 1)
+          if ([string]::IsNullOrWhiteSpace($vs)) { throw 'No Visual Studio installation was found by vswhere.' }
           $vs = $vs.Trim()
 
-          # This runner's v142 compiler is present, but its ATL headers are an
-          # optional component. The Windows 2022 runner-image workaround invokes
-          # vs_installer.exe through cmd.exe and retries if the headers remain absent.
+          # Use setup.exe for the documented "modify" CLI. vs_installer.exe is
+          # the UI launcher and does not reliably return the modify operation's exit code.
+          $setup = Join-Path $pf86 'Microsoft Visual Studio\Installer\setup.exe'
+          if (!(Test-Path $setup)) { throw "Visual Studio setup.exe was not found: $setup" }
+
+          # The projects compile with MSVC v142 (14.29.30133), so the matching
+          # v142 ATL component is required; v143 ATL alone is not sufficient.
           $msvcRoot = Join-Path $vs 'VC\Tools\MSVC'
           $v142 = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like '14.29.*' } |
@@ -43,28 +44,30 @@ jobs:
           $atlHeader = Join-Path $v142.FullName 'atlmfc\include\atlbase.h'
           if (!(Test-Path $atlHeader)) {
             $component = 'Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL'
-            $command = 'vs_installer.exe modify --installPath "{0}" --add {1} --quiet --norestart --nocache' -f $vs, $component
-
-            for ($attempt = 1; $attempt -le 2 -and !(Test-Path $atlHeader); $attempt++) {
-              Write-Host "ATL installation attempt $attempt of 2"
-              $process = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d', '/c', $command) -WorkingDirectory $installerDir -Wait -PassThru -WindowStyle Hidden
-              Write-Host "Visual Studio Installer (cmd.exe) exit code: $($process.ExitCode)"
-              if (($process.ExitCode -ne 0) -and ($process.ExitCode -ne 3010)) {
-                throw "Visual Studio ATL component installation failed with exit code $($process.ExitCode)."
+            $argumentLine = 'modify --installPath "{0}" --add {1} --quiet --norestart' -f $vs, $component
+            Write-Host "Installing $component into $vs"
+            $process = Start-Process -FilePath $setup -ArgumentList $argumentLine -Wait -PassThru -WindowStyle Hidden
+            $installerExit = $process.ExitCode
+            Write-Host "Visual Studio setup.exe exit code: $installerExit"
+            if (($installerExit -ne 0) -and ($installerExit -ne 3010)) {
+              $recentLogs = Get-ChildItem $env:TEMP -Filter 'dd_*.log' -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 3
+              foreach ($log in $recentLogs) {
+                Write-Host "---- $($log.FullName) ----"
+                Get-Content $log.FullName -Tail 80
               }
-              if (!(Test-Path $atlHeader) -and $attempt -lt 2) {
-                Write-Host 'ATL header is not present yet; retrying the installer as recommended for windows-2022 runners.'
-              }
+              throw "Visual Studio component installation failed with exit code $installerExit."
             }
           }
 
+          # Never accept an installer success code unless the actual header exists.
           if (!(Test-Path $atlHeader)) {
-            $toolsets = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
+            $present = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
               ForEach-Object {
                 $candidate = Join-Path $_.FullName 'atlmfc\include\atlbase.h'
-                [pscustomobject]@{ Toolset = $_.Name; AtlHeaderPresent = (Test-Path $candidate); Header = $candidate }
+                if (Test-Path $candidate) { $candidate }
               }
-            $toolsets | Format-Table -AutoSize | Out-String | Write-Host
+            Write-Host "ATL headers found in any toolset: $($present -join '; ')"
             throw "ATL installation did not provide the v142 header: $atlHeader"
           }
 
