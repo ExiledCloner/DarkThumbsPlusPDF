@@ -26,11 +26,14 @@ jobs:
           $vs = (& $vswhere -latest -products '*' -property installationPath | Select-Object -First 1)
           if ([string]::IsNullOrWhiteSpace($vs)) { throw 'No Visual Studio installation was found by vswhere.' }
           $vs = $vs.Trim()
-          $installer = Join-Path $pf86 'Microsoft Visual Studio\Installer\vs_installer.exe'
-          if (!(Test-Path $installer)) { throw "Visual Studio Installer was not found: $installer" }
 
-          # The projects explicitly compile with MSVC v142 (14.29.30133),
-          # so install the matching ATL headers rather than relying on v143 ATL.
+          # Use setup.exe for the documented "modify" CLI. vs_installer.exe is
+          # the UI launcher and does not reliably return the modify operation's exit code.
+          $setup = Join-Path $pf86 'Microsoft Visual Studio\Installer\setup.exe'
+          if (!(Test-Path $setup)) { throw "Visual Studio setup.exe was not found: $setup" }
+
+          # The projects compile with MSVC v142 (14.29.30133), so the matching
+          # v142 ATL component is required; v143 ATL alone is not sufficient.
           $msvcRoot = Join-Path $vs 'VC\Tools\MSVC'
           $v142 = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
             Where-Object { $_.Name -like '14.29.*' } |
@@ -41,29 +44,24 @@ jobs:
           $atlHeader = Join-Path $v142.FullName 'atlmfc\include\atlbase.h'
           if (!(Test-Path $atlHeader)) {
             $component = 'Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL'
-            $installLog = Join-Path $env:RUNNER_TEMP 'vs-atl-install.log'
+            $argumentLine = 'modify --installPath "{0}" --add {1} --quiet --norestart' -f $vs, $component
             Write-Host "Installing $component into $vs"
-            $installerArgs = @(
-              'modify',
-              '--installPath', $vs,
-              '--add', $component,
-              '--quiet',
-              '--wait',
-              '--norestart',
-              '--log', $installLog
-            )
-            & $installer @installerArgs
-            $installerExit = $LASTEXITCODE
-            Write-Host "Visual Studio Installer exit code: $installerExit"
-            if ($installerExit -ne 0) {
-              if (Test-Path $installLog) { Get-Content $installLog -Tail 100 }
-              throw "Visual Studio Installer failed with exit code $installerExit."
+            $process = Start-Process -FilePath $setup -ArgumentList $argumentLine -Wait -PassThru -WindowStyle Hidden
+            $installerExit = $process.ExitCode
+            Write-Host "Visual Studio setup.exe exit code: $installerExit"
+            if (($installerExit -ne 0) -and ($installerExit -ne 3010)) {
+              $recentLogs = Get-ChildItem $env:TEMP -Filter 'dd_*.log' -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 3
+              foreach ($log in $recentLogs) {
+                Write-Host "---- $($log.FullName) ----"
+                Get-Content $log.FullName -Tail 80
+              }
+              throw "Visual Studio component installation failed with exit code $installerExit."
             }
           }
 
-          # Do not let the step pass merely because the installer returned 0.
+          # Never accept an installer success code unless the actual header exists.
           if (!(Test-Path $atlHeader)) {
-            if (Test-Path $installLog) { Get-Content $installLog -Tail 150 }
             $present = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
               ForEach-Object {
                 $candidate = Join-Path $_.FullName 'atlmfc\include\atlbase.h'
