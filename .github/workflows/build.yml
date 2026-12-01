@@ -110,7 +110,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           choco install innosetup --no-progress -y
-          $iscc = Join-Path $env:ProgramFilesX86 'Inno Setup 6\\ISCC.exe'
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $iscc = Join-Path $pf86 'Inno Setup 6\\ISCC.exe'
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc /DAppArch=x86 scripts\\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "x86 installer compilation failed: $LASTEXITCODE" }
