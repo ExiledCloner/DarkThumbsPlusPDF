@@ -138,7 +138,7 @@
       <OutputFile>.\Debug/CBXShell.bsc</OutputFile>
     </Bscmake>
     <PostBuildEvent>
-      <Command>echo Copying UnRAR.dll to output directory  &amp;&amp; copy $(ProjectDir)UnRAR.dll $(OutDir)</Command>
+      <Command>echo Copying UnRAR.dll and PDFium to output directory  &amp;&amp; copy /Y $(ProjectDir)UnRAR.dll $(OutDir) &amp;&amp; if exist $(ProjectDir)pdfium\x86\pdfium.dll copy /Y $(ProjectDir)pdfium\x86\pdfium.dll $(OutDir)pdfium.dll</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -179,7 +179,7 @@
       <OutputFile>.\Debug/CBXShell.bsc</OutputFile>
     </Bscmake>
     <PostBuildEvent>
-      <Command>echo "Copying UnRAR64.dll to output directory"  &amp;&amp; copy /Y $(ProjectDir)UnRAR64.dll $(OutDir)UnRAR64.dll</Command>
+      <Command>echo Copying UnRAR64.dll and PDFium to output directory  &amp;&amp; copy /Y $(ProjectDir)UnRAR64.dll $(OutDir)UnRAR64.dll &amp;&amp; if exist $(ProjectDir)pdfium\x64\pdfium.dll copy /Y $(ProjectDir)pdfium\x64\pdfium.dll $(OutDir)pdfium.dll</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -278,6 +278,7 @@
     <ClCompile Include="common.cpp" />
     <ClCompile Include="epub.cpp" />
     <ClCompile Include="fb.cpp" />
+    <ClCompile Include="pdfium_renderer.cpp" />
     <ClCompile Include="StdAfx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
@@ -288,6 +289,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="cbxArchive.h" />
+    <ClInclude Include="pdfium_renderer.h" />
     <ClInclude Include="CBXShellClass.h" />
     <ClInclude Include="cunzip.h" />
     <ClInclude Include="Resource.h" />
