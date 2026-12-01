@@ -1,0 +1,51 @@
+name: Build DarkThumbsPlusPDF
+on:
+  workflow_dispatch:
+  push:
+    branches: [pdf-support, V1.1]
+    paths:
+      - 'CBXShell/**'
+      - 'CBXManager/**'
+      - '.github/workflows/build.yml'
+      - 'scripts/**'
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download legacy PDFium 108 (Win7-compatible generation)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F5337'
+          New-Item -ItemType Directory -Force 'CBXShell\pdfium\x86','CBXShell\pdfium\x64' | Out-Null
+          Invoke-WebRequest "$base/pdfium-win-x86.tgz" -OutFile "$env:TEMP\pdfium-x86.tgz"
+          Invoke-WebRequest "$base/pdfium-win-x64.tgz" -OutFile "$env:TEMP\pdfium-x64.tgz"
+          tar -xzf "$env:TEMP\pdfium-x86.tgz" -C "$env:TEMP\pdfium-x86"
+          tar -xzf "$env:TEMP\pdfium-x64.tgz" -C "$env:TEMP\pdfium-x64"
+          $x86 = Get-ChildItem "$env:TEMP\pdfium-x86" -Filter pdfium.dll -Recurse | Select-Object -First 1
+          $x64 = Get-ChildItem "$env:TEMP\pdfium-x64" -Filter pdfium.dll -Recurse | Select-Object -First 1
+          if (!$x86 -or !$x64) { throw 'pdfium.dll was not found in the official PDFium archives.' }
+          Copy-Item $x86.FullName 'CBXShell\pdfium\x86\pdfium.dll' -Force
+          Copy-Item $x64.FullName 'CBXShell\pdfium\x64\pdfium.dll' -Force
+      - name: Restore NuGet packages
+        run: nuget restore CBXShell.sln
+      - name: Build Win32
+        run: msbuild CBXShell.sln /m /p:Configuration=Release /p:Platform=Win32
+      - name: Build x64
+        run: msbuild CBXShell.sln /m /p:Configuration=Release /p:Platform=x64
+      - name: Package outputs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\x86,dist\x64 | Out-Null
+          Copy-Item Win32\Release\CBXShell.dll dist\x86\
+          Copy-Item Win32\Release\CBXManager.exe dist\x86\
+          Copy-Item Win32\Release\pdfium.dll dist\x86\
+          Copy-Item x64\Release\CBXShell.dll dist\x64\
+          Copy-Item x64\Release\CBXManager.exe dist\x64\
+          Copy-Item x64\Release\pdfium.dll dist\x64\
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DarkThumbsPlusPDF-binaries
+          path: dist/
