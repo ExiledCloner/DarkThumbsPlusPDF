@@ -19,7 +19,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $base = 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F5337'
-          New-Item -ItemType Directory -Force 'CBXShell\pdfium\x86','CBXShell\pdfium\x64' | Out-Null
+          New-Item -ItemType Directory -Force 'CBXShell\pdfium\x86','CBXShell\pdfium\x64',"$env:TEMP\pdfium-x86","$env:TEMP\pdfium-x64" | Out-Null
           Invoke-WebRequest "$base/pdfium-win-x86.tgz" -OutFile "$env:TEMP\pdfium-x86.tgz"
           Invoke-WebRequest "$base/pdfium-win-x64.tgz" -OutFile "$env:TEMP\pdfium-x64.tgz"
           tar -xzf "$env:TEMP\pdfium-x86.tgz" -C "$env:TEMP\pdfium-x86"
