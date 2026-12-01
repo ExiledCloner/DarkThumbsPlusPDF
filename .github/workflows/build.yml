@@ -33,7 +33,7 @@ jobs:
       - name: Restore NuGet packages
         run: nuget restore CBXShell.sln
       - name: Build Win32
-        run: msbuild CBXShell.sln /m /p:Configuration=Release /p:Platform=Win32
+        run: msbuild CBXShell.sln /m /p:Configuration=Release /p:Platform=x86
       - name: Build x64
         run: msbuild CBXShell.sln /m /p:Configuration=Release /p:Platform=x64
       - name: Package outputs
