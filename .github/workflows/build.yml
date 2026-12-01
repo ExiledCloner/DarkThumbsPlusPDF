@@ -22,7 +22,7 @@ jobs:
           $vs = & $vswhere -latest -products '*' -property installationPath
           $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vs_installer.exe'
           if (!(Test-Path $installer)) { throw 'Visual Studio Installer was not found.' }
-          & $installer modify --installPath $vs --add Microsoft.VisualStudio.Component.VC.ATL --quiet --wait --norestart
+          & $installer modify --installPath $vs --add Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL --quiet --wait --norestart
           if ($LASTEXITCODE -ne 0) { throw 'Failed to install the ATL C++ component.' }
       - name: Download legacy PDFium 108 (Win7-compatible generation)
         shell: pwsh
