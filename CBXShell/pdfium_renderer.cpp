@@ -64,7 +64,7 @@ namespace
         HMODULE thisModule = NULL;
         if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCWSTR>(&LoadPdfiumOnce), &thisModule))
+            reinterpret_cast<LPCWSTR>(&LoadPdfium), &thisModule))
             return;
 
         WCHAR modulePath[MAX_PATH] = { 0 };
