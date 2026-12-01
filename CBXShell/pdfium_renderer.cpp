@@ -50,7 +50,7 @@ namespace
     };
 
     PdfiumApi g_pdfium;
-    INIT_ONCE g_pdfiumOnce = INIT_ONCE_STATIC_INIT;
+    volatile LONG g_pdfiumLoadState = 0; // 0 = not started, 1 = loading, 2 = load attempt completed
 
     template<typename T>
     bool Resolve(HMODULE module, const char* name, T& target)
@@ -59,28 +59,28 @@ namespace
         return target != NULL;
     }
 
-    BOOL CALLBACK LoadPdfiumOnce(PINIT_ONCE, PVOID, PVOID*)
+    void LoadPdfium()
     {
         HMODULE thisModule = NULL;
         if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
             reinterpret_cast<LPCWSTR>(&LoadPdfiumOnce), &thisModule))
-            return TRUE;
+            return;
 
         WCHAR modulePath[MAX_PATH] = { 0 };
         DWORD length = GetModuleFileNameW(thisModule, modulePath, MAX_PATH);
         if (!length || length >= MAX_PATH)
-            return TRUE;
+            return;
 
         WCHAR* slash = wcsrchr(modulePath, L'\\');
-        if (!slash) return TRUE;
-        slash[1] = L'\\0';
+        if (!slash) return;
+        slash[1] = L'\0';
         wcscat_s(modulePath, MAX_PATH, L"pdfium.dll");
 
         // LOAD_WITH_ALTERED_SEARCH_PATH also allows PDFium's adjacent runtime
         // dependencies to be found on Windows 7 without newer loader flags.
         HMODULE dll = LoadLibraryExW(modulePath, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
-        if (!dll) return TRUE;
+        if (!dll) return;
 
         bool ok =
             Resolve(dll, "FPDF_InitLibrary", g_pdfium.init) &&
@@ -101,12 +101,12 @@ namespace
         if (!ok)
         {
             FreeLibrary(dll);
-            return TRUE;
+            return;
         }
 
         g_pdfium.module = dll;
         g_pdfium.init();
-        return TRUE;
+        return;
     }
 }
 
@@ -115,8 +115,19 @@ HRESULT ExtractPdfThumbnail(CString filepath, HBITMAP* phBmpThumbnail, SIZE thum
     if (!phBmpThumbnail) return E_POINTER;
     *phBmpThumbnail = NULL;
 
-    if (!InitOnceExecuteOnce(&g_pdfiumOnce, LoadPdfiumOnce, NULL, NULL) ||
-        !g_pdfium.module)
+    LONG loadState = InterlockedCompareExchange(&g_pdfiumLoadState, 1, 0);
+    if (loadState == 0)
+    {
+        LoadPdfium();
+        InterlockedExchange(&g_pdfiumLoadState, 2);
+    }
+    else
+    {
+        while (InterlockedCompareExchange(&g_pdfiumLoadState, 2, 2) != 2)
+            Sleep(0);
+    }
+
+    if (!g_pdfium.module)
         return E_FAIL;
 
     HANDLE file = CreateFileW(filepath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE |
@@ -139,8 +150,9 @@ HRESULT ExtractPdfThumbnail(CString filepath, HBITMAP* phBmpThumbnail, SIZE thum
     DWORD readTotal = 0;
     while (readTotal < bytes.size())
     {
-        DWORD chunk = static_cast<DWORD>((std::min)(bytes.size() - readTotal,
-            static_cast<size_t>(1024 * 1024)));
+        size_t remaining = bytes.size() - static_cast<size_t>(readTotal);
+        const size_t maxChunk = static_cast<size_t>(1024 * 1024);
+        DWORD chunk = static_cast<DWORD>(remaining < maxChunk ? remaining : maxChunk);
         DWORD readNow = 0;
         if (!ReadFile(file, &bytes[readTotal], chunk, &readNow, NULL) || readNow == 0)
         {
