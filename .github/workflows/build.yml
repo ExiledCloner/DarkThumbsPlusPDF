@@ -100,9 +100,22 @@ jobs:
           Copy-Item Win32\Release\CBXShell.dll dist\x86\
           Copy-Item Win32\Release\CBXManager.exe dist\x86\
           Copy-Item Win32\Release\pdfium.dll dist\x86\
+          Copy-Item Win32\Release\UnRAR.dll dist\x86\
           Copy-Item x64\Release\CBXShell.dll dist\x64\
           Copy-Item x64\Release\CBXManager.exe dist\x64\
           Copy-Item x64\Release\pdfium.dll dist\x64\
+          Copy-Item x64\Release\UnRAR64.dll dist\x64\
+      - name: Build x86 and x64 Windows installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install innosetup --no-progress -y
+          $iscc = Join-Path $env:ProgramFilesX86 'Inno Setup 6\\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc /DAppArch=x86 scripts\\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "x86 installer compilation failed: $LASTEXITCODE" }
+          & $iscc /DAppArch=x64 scripts\\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "x64 installer compilation failed: $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4
         with:
           name: DarkThumbsPlusPDF-binaries
