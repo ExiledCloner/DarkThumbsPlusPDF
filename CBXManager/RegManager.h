@@ -125,6 +125,7 @@ public:
 	BOOL HasIH(int cbxType)
 	{
 		ATLASSERT(cbxType>CBX_NONE);
+		if (!GetIHKeyName(cbxType)) return FALSE;
 		ULONG n=CBX_GUID_KEY_SLEN;
 		TCHAR s[CBX_GUID_KEY_SLEN];
 
