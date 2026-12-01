@@ -5,7 +5,7 @@
 #endif
 
 [Setup]
-AppId={{D4D8A3C7-9E18-4D43-AB2A-1C5A7B2E9F61}
+AppId={{D4D8A3C7-9E18-4D43-AB2A-1C5A7B2E9F61}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=DarkThumbs
