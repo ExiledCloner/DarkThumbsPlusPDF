@@ -15,15 +15,65 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: microsoft/setup-msbuild@v2
-      - name: Install ATL headers required by the original WTL projects
+      - name: Install and verify ATL headers for the v142 toolset
         shell: pwsh
         run: |
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vswhere.exe'
-          $vs = & $vswhere -latest -products '*' -property installationPath
-          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\\Installer\\vs_installer.exe'
-          if (!(Test-Path $installer)) { throw 'Visual Studio Installer was not found.' }
-          & $installer modify --installPath $vs --add Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL --quiet --wait --norestart
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to install the ATL C++ component.' }
+          $ErrorActionPreference = 'Stop'
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $vswhere = Join-Path $pf86 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (!(Test-Path $vswhere)) { throw "vswhere.exe was not found: $vswhere" }
+
+          $vs = (& $vswhere -latest -products '*' -property installationPath | Select-Object -First 1)
+          if ([string]::IsNullOrWhiteSpace($vs)) { throw 'No Visual Studio installation was found by vswhere.' }
+          $vs = $vs.Trim()
+          $installer = Join-Path $pf86 'Microsoft Visual Studio\Installer\vs_installer.exe'
+          if (!(Test-Path $installer)) { throw "Visual Studio Installer was not found: $installer" }
+
+          # The projects explicitly compile with MSVC v142 (14.29.30133),
+          # so install the matching ATL headers rather than relying on v143 ATL.
+          $msvcRoot = Join-Path $vs 'VC\Tools\MSVC'
+          $v142 = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like '14.29.*' } |
+            Sort-Object Name -Descending |
+            Select-Object -First 1
+          if (!$v142) { throw "The v142 compiler directory was not found under $msvcRoot" }
+
+          $atlHeader = Join-Path $v142.FullName 'atlmfc\include\atlbase.h'
+          if (!(Test-Path $atlHeader)) {
+            $component = 'Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL'
+            $installLog = Join-Path $env:RUNNER_TEMP 'vs-atl-install.log'
+            Write-Host "Installing $component into $vs"
+            $installerArgs = @(
+              'modify',
+              '--installPath', $vs,
+              '--add', $component,
+              '--quiet',
+              '--wait',
+              '--norestart',
+              '--log', $installLog
+            )
+            & $installer @installerArgs
+            $installerExit = $LASTEXITCODE
+            Write-Host "Visual Studio Installer exit code: $installerExit"
+            if ($installerExit -ne 0) {
+              if (Test-Path $installLog) { Get-Content $installLog -Tail 100 }
+              throw "Visual Studio Installer failed with exit code $installerExit."
+            }
+          }
+
+          # Do not let the step pass merely because the installer returned 0.
+          if (!(Test-Path $atlHeader)) {
+            if (Test-Path $installLog) { Get-Content $installLog -Tail 150 }
+            $present = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object {
+                $candidate = Join-Path $_.FullName 'atlmfc\include\atlbase.h'
+                if (Test-Path $candidate) { $candidate }
+              }
+            Write-Host "ATL headers found in any toolset: $($present -join '; ')"
+            throw "ATL installation did not provide the v142 header: $atlHeader"
+          }
+
+          Write-Host "Verified ATL header: $atlHeader"
       - name: Download legacy PDFium 108 (Win7-compatible generation)
         shell: pwsh
         run: |
