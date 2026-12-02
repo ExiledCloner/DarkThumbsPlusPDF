@@ -23,3 +23,4 @@
 #define IDC_VERSION_DESC      57686
 #define IDC_CB_SKIP           57687           
 #define IDC_CB_COVER          57688
+#define IDC_CB_PDF             57689

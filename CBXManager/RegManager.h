@@ -46,6 +46,7 @@
 #define CBX_AZW 7
 #define CBX_AZW3 8
 #define CBX_FB2  9
+#define CBX_PDF  10
 //#define CBX_SORT 5
 
 #define SORT_KEY L"NoSort"
@@ -124,6 +125,7 @@ public:
 	BOOL HasIH(int cbxType)
 	{
 		ATLASSERT(cbxType>CBX_NONE);
+		if (!GetIHKeyName(cbxType)) return FALSE;
 		ULONG n=CBX_GUID_KEY_SLEN;
 		TCHAR s[CBX_GUID_KEY_SLEN];
 
@@ -152,7 +154,7 @@ public:
 			if (ERROR_SUCCESS==rkt.Create(HKEY_CURRENT_USER, GetTHKeyName(cbxType), NULL, REG_OPTION_NON_VOLATILE, KEY_WRITE))
 				rkt.SetStringValue(NULL, CBX_GUID_KEY);
 			//infotip
-			if (ERROR_SUCCESS==rki.Create(HKEY_CURRENT_USER, GetIHKeyName(cbxType), NULL, REG_OPTION_NON_VOLATILE, KEY_WRITE))
+			if (GetIHKeyName(cbxType) && ERROR_SUCCESS==rki.Create(HKEY_CURRENT_USER, GetIHKeyName(cbxType), NULL, REG_OPTION_NON_VOLATILE, KEY_WRITE))
 				rki.SetStringValue(NULL, CBX_GUID_KEY);
 		}
 		else
@@ -179,6 +181,7 @@ public:
 		case CBX_AZW: return CBX_MOBITH2_KEY;
 		case CBX_AZW3: return CBX_MOBITH3_KEY;
 		case CBX_FB2: return CBX_FBTH_KEY;
+		case CBX_PDF: return _T("SOFTWARE\\Classes\\.PDF\\shellex\\{BB2E617C-0920-11d1-9A0B-00C04FC2D6C1}");
 		default:break;
 		}
 	return NULL;

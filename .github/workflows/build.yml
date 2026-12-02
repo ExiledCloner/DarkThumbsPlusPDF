@@ -1,0 +1,123 @@
+name: Build DarkThumbsPlusPDF
+on:
+  workflow_dispatch:
+  push:
+    branches: [pdf-support, V1.1]
+    paths:
+      - 'CBXShell/**'
+      - 'CBXManager/**'
+      - '.github/workflows/build.yml'
+      - 'scripts/**'
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Install and verify ATL headers for the v142 toolset
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $vswhere = Join-Path $pf86 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (!(Test-Path $vswhere)) { throw "vswhere.exe was not found: $vswhere" }
+
+          $vs = (& $vswhere -latest -products '*' -property installationPath | Select-Object -First 1)
+          if ([string]::IsNullOrWhiteSpace($vs)) { throw 'No Visual Studio installation was found by vswhere.' }
+          $vs = $vs.Trim()
+
+          # Use setup.exe for the documented "modify" CLI. vs_installer.exe is
+          # the UI launcher and does not reliably return the modify operation's exit code.
+          $setup = Join-Path $pf86 'Microsoft Visual Studio\Installer\setup.exe'
+          if (!(Test-Path $setup)) { throw "Visual Studio setup.exe was not found: $setup" }
+
+          # The projects compile with MSVC v142 (14.29.30133), so the matching
+          # v142 ATL component is required; v143 ATL alone is not sufficient.
+          $msvcRoot = Join-Path $vs 'VC\Tools\MSVC'
+          $v142 = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like '14.29.*' } |
+            Sort-Object Name -Descending |
+            Select-Object -First 1
+          if (!$v142) { throw "The v142 compiler directory was not found under $msvcRoot" }
+
+          $atlHeader = Join-Path $v142.FullName 'atlmfc\include\atlbase.h'
+          if (!(Test-Path $atlHeader)) {
+            $component = 'Microsoft.VisualStudio.Component.VC.14.29.16.11.ATL'
+            $argumentLine = 'modify --installPath "{0}" --add {1} --quiet --norestart' -f $vs, $component
+            Write-Host "Installing $component into $vs"
+            $process = Start-Process -FilePath $setup -ArgumentList $argumentLine -Wait -PassThru -WindowStyle Hidden
+            $installerExit = $process.ExitCode
+            Write-Host "Visual Studio setup.exe exit code: $installerExit"
+            if (($installerExit -ne 0) -and ($installerExit -ne 3010)) {
+              $recentLogs = Get-ChildItem $env:TEMP -Filter 'dd_*.log' -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 3
+              foreach ($log in $recentLogs) {
+                Write-Host "---- $($log.FullName) ----"
+                Get-Content $log.FullName -Tail 80
+              }
+              throw "Visual Studio component installation failed with exit code $installerExit."
+            }
+          }
+
+          # Never accept an installer success code unless the actual header exists.
+          if (!(Test-Path $atlHeader)) {
+            $present = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object {
+                $candidate = Join-Path $_.FullName 'atlmfc\include\atlbase.h'
+                if (Test-Path $candidate) { $candidate }
+              }
+            Write-Host "ATL headers found in any toolset: $($present -join '; ')"
+            throw "ATL installation did not provide the v142 header: $atlHeader"
+          }
+
+          Write-Host "Verified ATL header: $atlHeader"
+      - name: Download legacy PDFium 108 (Win7-compatible generation)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F5337'
+          New-Item -ItemType Directory -Force 'CBXShell\pdfium\x86','CBXShell\pdfium\x64',"$env:TEMP\pdfium-x86","$env:TEMP\pdfium-x64" | Out-Null
+          Invoke-WebRequest "$base/pdfium-win-x86.tgz" -OutFile "$env:TEMP\pdfium-x86.tgz"
+          Invoke-WebRequest "$base/pdfium-win-x64.tgz" -OutFile "$env:TEMP\pdfium-x64.tgz"
+          tar -xzf "$env:TEMP\pdfium-x86.tgz" -C "$env:TEMP\pdfium-x86"
+          tar -xzf "$env:TEMP\pdfium-x64.tgz" -C "$env:TEMP\pdfium-x64"
+          $x86 = Get-ChildItem "$env:TEMP\pdfium-x86" -Filter pdfium.dll -Recurse | Select-Object -First 1
+          $x64 = Get-ChildItem "$env:TEMP\pdfium-x64" -Filter pdfium.dll -Recurse | Select-Object -First 1
+          if (!$x86 -or !$x64) { throw 'pdfium.dll was not found in the official PDFium archives.' }
+          Copy-Item $x86.FullName 'CBXShell\pdfium\x86\pdfium.dll' -Force
+          Copy-Item $x64.FullName 'CBXShell\pdfium\x64\pdfium.dll' -Force
+      - name: Restore NuGet packages
+        run: nuget restore CBXShell.sln
+      - name: Build Win32
+        run: msbuild CBXShell.sln /m /p:Configuration=Release /p:Platform=x86
+      - name: Build x64
+        run: msbuild CBXShell.sln /m /p:Configuration=Release /p:Platform=x64
+      - name: Package outputs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\x86,dist\x64 | Out-Null
+          Copy-Item Win32\Release\CBXShell.dll dist\x86\
+          Copy-Item Win32\Release\CBXManager.exe dist\x86\
+          Copy-Item Win32\Release\pdfium.dll dist\x86\
+          Copy-Item Win32\Release\UnRAR.dll dist\x86\
+          Copy-Item x64\Release\CBXShell.dll dist\x64\
+          Copy-Item x64\Release\CBXManager.exe dist\x64\
+          Copy-Item x64\Release\pdfium.dll dist\x64\
+          Copy-Item x64\Release\UnRAR64.dll dist\x64\
+      - name: Build x86 and x64 Windows installers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install innosetup --no-progress -y
+          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $iscc = Join-Path $pf86 'Inno Setup 6\\ISCC.exe'
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc /DAppArch=x86 scripts\\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "x86 installer compilation failed: $LASTEXITCODE" }
+          & $iscc /DAppArch=x64 scripts\\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "x64 installer compilation failed: $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DarkThumbsPlusPDF-binaries
+          path: dist/

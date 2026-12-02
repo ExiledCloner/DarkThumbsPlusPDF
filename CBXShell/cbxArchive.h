@@ -1,6 +1,6 @@
 /*
 * DarkThumbs - Windows Explorer thumbnails for ebooks, image archives
-* Copyright © 2020-2022 by Kevin Routley. All rights reserved.
+* Copyright Â© 2020-2022 by Kevin Routley. All rights reserved.
 *
 * Primary processing code.
 */
@@ -60,6 +60,7 @@
 #define CBXTYPE_MOBI 6
 #endif
 #define CBXTYPE_FB   7
+#define CBXTYPE_PDF  8
 
 #define CBX_APP_KEY _T("Software\\DarkThumbs\\{9E6ECB90-5A61-42BD-B851-D3297D9C7F39}")
 
@@ -73,6 +74,7 @@ HRESULT WICCreate32BitsPerPixelHBITMAP(IStream* pstm, HBITMAP* phbmp);
 void addIcon(HBITMAP* phBmpThumbnail);
 
 HRESULT ExtractFBCover(CString filepath, HBITMAP* phBmpThumbnail);
+HRESULT ExtractPdfThumbnail(CString filepath, HBITMAP* phBmpThumbnail, SIZE thumbSize);
 
 extern void __cdecl logit(LPCWSTR format, ...);
 
@@ -693,6 +695,9 @@ try {
 			return ExtractFBCover(m_cbxFile, phBmpThumbnail);
 			break;
 
+		case CBXTYPE_PDF:
+			return ExtractPdfThumbnail(m_cbxFile, phBmpThumbnail, m_thumbSize);
+
 		default:return E_FAIL;
 		}
 }
@@ -831,6 +836,7 @@ private:
 		if (StrEqual(szExt, _T(".azw3"))) return CBXTYPE_MOBI;
 #endif
 		if (StrEqual(szExt, _T(".fb2"))) return CBXTYPE_FB;
+		if (StrEqual(szExt, _T(".pdf"))) return CBXTYPE_PDF;
 
 		return CBXTYPE_NONE;
 	}
