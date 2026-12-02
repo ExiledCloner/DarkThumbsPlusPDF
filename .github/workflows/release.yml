@@ -1,0 +1,68 @@
+name: Publish DarkThumbsPlusPDF release
+
+on:
+  workflow_run:
+    workflows: ["Build DarkThumbsPlusPDF"]
+    types: [completed]
+    branches: [V1.1]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    if: \${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'V1.1' }}
+    runs-on: windows-2022
+    steps:
+      - name: Download compiled installers
+        uses: actions/download-artifact@v4
+        with:
+          name: DarkThumbsPlusPDF-binaries
+          run-id: \${{ github.event.workflow_run.id }}
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          path: dist
+
+      - name: Verify installers and create checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'dist\DarkThumbsPlusPDF-Setup-x86.exe',
+            'dist\DarkThumbsPlusPDF-Setup-x64.exe'
+          )
+          foreach ($file in $files) {
+            if (!(Test-Path $file)) { throw "Release asset is missing: $file" }
+          }
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $lines | Set-Content -Encoding ascii dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: V2.1.1
+          target_commitish: \${{ github.event.workflow_run.head_sha }}
+          name: DarkThumbs V2.1.1 - PDFium support
+          body: |
+            Same as DarkThumbs but added PDF thumbnail support using PDFium.
+
+            This release retains the existing DarkThumbs formats and adds PDF first-page thumbnail generation using PDFium.
+
+            **Downloads**
+            - DarkThumbsPlusPDF-Setup-x64.exe for 64-bit Windows.
+            - DarkThumbsPlusPDF-Setup-x86.exe for 32-bit Windows.
+            - SHA256SUMS.txt contains SHA-256 checksums for both installers.
+
+            GitHub also provides the source-code ZIP and TAR.GZ archives below the release assets.
+          files: |
+            dist/DarkThumbsPlusPDF-Setup-x86.exe
+            dist/DarkThumbsPlusPDF-Setup-x64.exe
+            dist/SHA256SUMS.txt
+          make_latest: true
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
