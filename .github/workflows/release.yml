@@ -14,48 +14,15 @@ jobs:
   release:
     runs-on: windows-2022
     steps:
-      - name: Check out release source
-        uses: actions/checkout@v4
-        with:
-          ref: V1.1
-
-      - name: Download last successful x86/x64 binary build
+      - name: Download latest successful x86/x64 build
         uses: actions/download-artifact@v4
         with:
           name: DarkThumbsPlusPDF-binaries
-          run-id: 46744775347
+          run-id: 46811517697
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
-      - name: Verify binaries and build current-version installers
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $required = @(
-            'dist\x86\CBXShell.dll',
-            'dist\x86\CBXManager.exe',
-            'dist\x86\pdfium.dll',
-            'dist\x86\UnRAR.dll',
-            'dist\x64\CBXShell.dll',
-            'dist\x64\CBXManager.exe',
-            'dist\x64\pdfium.dll',
-            'dist\x64\UnRAR64.dll'
-          )
-          foreach ($file in $required) {
-            if (!(Test-Path $file)) { throw "Verified build file is missing: $file" }
-          }
-
-          choco install innosetup --no-progress -y
-          $pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-          $iscc = Join-Path $pf86 'Inno Setup 6\\ISCC.exe'
-          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
-
-          & $iscc /DAppArch=x86 scripts\\installer.iss
-          if ($LASTEXITCODE -ne 0) { throw "x86 installer compilation failed: $LASTEXITCODE" }
-          & $iscc /DAppArch=x64 scripts\\installer.iss
-          if ($LASTEXITCODE -ne 0) { throw "x64 installer compilation failed: $LASTEXITCODE" }
-
-      - name: Create SHA-256 checksums
+      - name: Verify installers and create SHA-256 checksums
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -71,6 +38,7 @@ jobs:
             "$hash  $(Split-Path $file -Leaf)"
           }
           $lines | Set-Content -Encoding ascii dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
