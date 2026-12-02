@@ -1,5 +1,5 @@
 #define AppName "DarkThumbsPlusPDF"
-#define AppVersion "1.9"
+#define AppVersion "2.1.1"
 #ifndef AppArch
   #error AppArch must be set to x86 or x64
 #endif
