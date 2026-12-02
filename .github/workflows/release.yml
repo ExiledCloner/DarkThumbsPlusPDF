@@ -24,7 +24,7 @@ jobs:
         with:
           name: DarkThumbsPlusPDF-binaries
           run-id: 46744775347
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
       - name: Verify binaries and build current-version installers
@@ -76,7 +76,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: V2.1.1
-          target_commitish: \${{ github.sha }}
+          target_commitish: ${{ github.sha }}
           name: DarkThumbs V2.1.1 - PDFium support
           body: |
             Same as DarkThumbs but added PDF thumbnail support using PDFium.
