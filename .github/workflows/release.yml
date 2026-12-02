@@ -12,15 +12,15 @@ permissions:
 
 jobs:
   release:
-    if: \${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'V1.1' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'V1.1' }}
     runs-on: windows-2022
     steps:
       - name: Download compiled installers
         uses: actions/download-artifact@v4
         with:
           name: DarkThumbsPlusPDF-binaries
-          run-id: \${{ github.event.workflow_run.id }}
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dist
 
       - name: Verify installers and create checksums
@@ -45,7 +45,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: V2.1.1
-          target_commitish: \${{ github.event.workflow_run.head_sha }}
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
           name: DarkThumbs V2.1.1 - PDFium support
           body: |
             Same as DarkThumbs but added PDF thumbnail support using PDFium.
