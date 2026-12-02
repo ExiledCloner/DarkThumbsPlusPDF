@@ -1,6 +1,4 @@
-I no longer have the energy or motivation to work on this project. Forks are encouraged.
-
-A possible alternative: ![SageThumbs2K](https://github.com/LunarWerxs/SageThumbs-2k)
+Same as DarkThumbs but added PDF thumbnail support using pdfium.
 
 # DarkThumbs
 Thumbnail preview support for ebooks and various archive formats in Windows File Explorer. V2.0 adds DJVU and 7Z/CB7 support!
@@ -11,6 +9,7 @@ V2.1 fixes broken CB7 support, adding it as a selectable option.
 ![V2.0 Manager](manager.jpg)
 
 ## Supported formats
+- PDF
 - EPUB
 - FB2
 - Kindle (MOBI, AZW, AZW3)
